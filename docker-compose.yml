@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:13
+    environment:
+      POSTGRES_DB: flai_db
+      POSTGRES_USER: flai_user
+      POSTGRES_PASSWORD: flai_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  ollama:
+    image: ollama/ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
+  flai-expense-service:
+    build: ./expense-service
+    ports:
+      - "8001:8000"
+    environment:
+      DATABASE_URL: postgresql://flai_user:flai_password@postgres:5432/flai_db
+    depends_on:
+      - postgres
+
+  flai-gateway-api:
+    build: ./gateway-api
+    ports:
+      - "8000:8000"
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      EXPENSE_SERVICE_URL: http://flai-expense-service:8000
+      DATABASE_URL: postgresql://flai_user:flai_password@postgres:5432/flai_db
+    depends_on:
+      - ollama
+      - flai-expense-service
+      - postgres
+
+  flai-frontend:
+    build: ./frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - flai-gateway-api
+
+volumes:
+  postgres_data:
+  ollama_data:
